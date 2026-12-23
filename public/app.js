@@ -8,31 +8,28 @@ function el(tag, props = {}, ...kids) {
   return n;
 }
 
-const RESULTS = {
-  sent: ['good', 'გაიგზავნა', 'Adform-მა მიიღო'],
-  test: ['warn', 'ტესტი', 'Adform-ში არ გაგზავნილა'],
-  no_id: ['bad', 'არ გაიგზავნა: ID არ არის', ''],
-  wrong_key: ['bad', 'არასწორი key', 'URL თავიდან დააკოპირე კლიენტის ბარათიდან'],
-  bad_event: ['bad', 'უცნობი event', 'ასეთი event ამ კლიენტს არ აქვს'],
-  disabled: ['warn', 'კლიენტი გამორთულია', ''],
-  adform_error: ['bad', 'Adform-მა უარყო', ''],
-  timeout: ['bad', 'Adform-მა არ უპასუხა', '10 წამში პასუხი არ მოვიდა'],
-  network_error: ['bad', 'Adform-თან კავშირი ვერ მოხერხდა', ''],
-  not_configured: ['bad', 'პარამეტრები აკლია', 'შეავსე setup ID და domain'],
-};
-const CID = {
-  empty: ['bad', 'ცარიელია', 'Tracker-ს ID არ აქვს შენახული. შეამოწმე, External ID იჭერს თუ არა adfcookieid-ს და მიდის თუ არა კლიკი tracker-ის ლინკით'],
-  token: ['bad', 'token არ შეიცვალა', 'Tracker-მა მნიშვნელობა ვერ ჩასვა, token-ის სახელი გადასამოწმებელია'],
-  macro: ['bad', '__ADFUID__ არ შეიცვალა', 'Adform-მა ნამდვილი ID არ ჩასვა. ტესტი ნამდვილი ბანერიდან გააკეთე, არა preview-დან'],
-  not_numeric: ['warn', 'რიცხვი არ არის', 'Adform მხოლოდ რიცხვით ID-ს იღებს'],
-  ok: ['good', 'მოვიდა', ''],
-};
-const FIELD = { ok: ['good', 'მოვიდა'], empty: ['', 'არ მოვიდა'], token: ['bad', 'token არ შეიცვალა'], macro: ['bad', 'token არ შეიცვალა'] };
-const MODES = { live: ['good', 'ჩართული'], test: ['warn', 'ტესტი'], off: ['', 'გამორთული'] };
+const RESULT_COLORS = { sent: 'good', test: 'warn', disabled: 'warn' };
+const CID_COLORS = { ok: 'good', not_numeric: 'warn' };
+const MODE_COLORS = { live: 'good', test: 'warn', off: '' };
+const FIELD_COLORS = { ok: 'good', empty: '' };
+
+let lang = 'ka';
+try { if (localStorage.getItem('lang') === 'en') lang = 'en'; } catch (_) { /* storage blocked */ }
+const t = (key) => I18N[lang][key];
+const resultText = (r) => t('results')[r] || [r, ''];
+const resultTag = (r) => tag([RESULT_COLORS[r] ?? 'bad', resultText(r)[0]]);
+const errorText = (code) => t('errors')[code] || t('errors').generic;
+
+function applyLang() {
+  document.documentElement.lang = lang;
+  document.querySelectorAll('[data-t]').forEach((n) => { n.textContent = t(n.dataset.t); });
+  document.querySelectorAll('[data-t-label]').forEach((n) => n.setAttribute('aria-label', t(n.dataset.tLabel)));
+  document.querySelectorAll('.lang').forEach((n) => { n.textContent = lang === 'ka' ? 'English' : 'ქართული'; n.lang = lang === 'ka' ? 'en' : 'ka'; });
+}
 const tag = ([cls, text]) => el('span', { className: `tag ${cls}`, textContent: text });
-const sub = (t) => (t ? el('span', { className: 'sub', textContent: t }) : null);
-const time = (t) => {
-  const d = new Date(t);
+const sub = (text) => (text ? el('span', { className: 'sub', textContent: text }) : null);
+const time = (at) => {
+  const d = new Date(at);
   const p = (n) => String(n).padStart(2, '0');
   return `${p(d.getDate())}.${p(d.getMonth() + 1)}.${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
 };
@@ -44,10 +41,10 @@ async function api(path, opts = {}) {
     init.body = JSON.stringify(opts.body || {});
   }
   let r;
-  try { r = await fetch(`/admin/api/${path}`, init); } catch (_) { throw new Error('სერვერთან კავშირი ვერ მოხერხდა'); }
+  try { r = await fetch(`/admin/api/${path}`, init); } catch (_) { throw new Error(errorText('offline')); }
   const data = await r.json().catch(() => ({}));
   if (r.status === 401 && path !== 'login') showLogin();
-  if (!r.ok) throw new Error(data.error || 'რაღაც შეფერხდა, სცადე თავიდან');
+  if (!r.ok) throw new Error(errorText(data.error));
   return data;
 }
 
@@ -66,25 +63,25 @@ const postbackUrl = (c, event) =>
 
 function clientCard(c) {
   const fact = (k, v) => el('div', {}, el('dt', { textContent: k }), el('dd', {}, v));
-  const edit = el('button', { textContent: 'შეცვლა', onclick: () => openEdit(c) });
-  edit.setAttribute('aria-label', `${c.name}: შეცვლა`);
+  const edit = el('button', { textContent: t('edit'), onclick: () => openEdit(c) });
+  edit.setAttribute('aria-label', `${c.name}: ${t('edit')}`);
   const urls = c.events.map((ev) => {
     const text = postbackUrl(c, ev);
-    const copy = el('button', { textContent: 'კოპირება' });
-    copy.setAttribute('aria-label', `${ev}: URL-ის კოპირება`);
+    const copy = el('button', { textContent: t('copy') });
+    copy.setAttribute('aria-label', `${ev}: ${t('copyUrl')}`);
     copy.onclick = async () => {
-      try { await navigator.clipboard.writeText(text); copy.textContent = 'დაკოპირდა'; } catch (_) { copy.textContent = 'ვერ დაკოპირდა'; }
-      setTimeout(() => { copy.textContent = 'კოპირება'; }, 1500);
+      try { await navigator.clipboard.writeText(text); copy.textContent = t('copied'); } catch (_) { copy.textContent = t('copyFailed'); }
+      setTimeout(() => { copy.textContent = t('copy'); }, 1500);
     };
     return el('div', { className: 'url' }, el('b', { textContent: ev }), el('code', { textContent: text, title: text }), copy);
   });
   return el('article', { className: 'client' },
-    el('div', { className: 'client-top' }, el('h3', { textContent: c.name }), tag(MODES[c.mode]), edit),
+    el('div', { className: 'client-top' }, el('h3', { textContent: c.name }), tag([MODE_COLORS[c.mode], t('modes')[c.mode]]), edit),
     el('dl', {},
       fact('Setup ID', c.setupId), fact('Tracking domain', c.domain),
-      fact('ბოლო 7 დღე', `${c.total} მოვიდა, ${c.sent} გაიგზავნა`),
-      fact('ბოლო postback', c.lastAt ? time(c.lastAt) : 'ჯერ არ ყოფილა'),
-      c.lastResult ? fact('ბოლო შედეგი', tag(RESULTS[c.lastResult])) : null),
+      fact(t('last7'), t('counts')(c.total, c.sent)),
+      fact(t('lastPostback'), c.lastAt ? time(c.lastAt) : t('never')),
+      c.lastResult ? fact(t('lastResult'), resultTag(c.lastResult)) : null),
     ...urls);
 }
 
@@ -92,23 +89,28 @@ async function loadClients() {
   const next = (await api('clients')).clients;
   if (JSON.stringify(next) === JSON.stringify(clients)) return;
   clients = next;
+  renderClients();
+}
+
+function renderClients() {
   $('#clients').replaceChildren(...clients.map(clientCard));
   const f = $('#f-client');
   const old = f.value;
-  f.replaceChildren(new Option('ყველა კლიენტი', ''), ...clients.map((c) => new Option(c.name, c.id)), new Option('უცნობი (არასწორი key)', 'unknown'));
+  f.replaceChildren(new Option(t('allClients'), ''), ...clients.map((c) => new Option(c.name, c.id)), new Option(t('unknownClient'), 'unknown'));
   f.value = old;
 }
 
+const fieldTag = (state) => tag([FIELD_COLORS[state] ?? 'bad', t('fields')[state]]);
+
 function logRow(l) {
-  const [cls, text, hint] = RESULTS[l.result] || ['', l.result, ''];
-  const detail = l.result === 'adform_error' ? `სტატუსი ${l.adformStatus}. ${l.adformBody || ''}` : l.result === 'network_error' ? l.adformBody : hint;
-  const cid = CID[l.cidState];
+  const detail = l.result === 'adform_error' ? `${t('status')} ${l.adformStatus}. ${l.adformBody || ''}` : l.result === 'network_error' ? l.adformBody : resultText(l.result)[1];
+  const [cidText, cidHint] = t('cid')[l.cidState];
   const td = (...k) => el('td', {}, ...k);
   return el('tr', {},
-    td(time(l.at)), td(l.client || 'უცნობი'), td(l.event || '-'),
-    td(tag([cls, text]), sub(detail)),
-    td(tag(cid), l.cidRaw ? el('span', { className: 'sub' }, el('code', { textContent: l.cidRaw })) : null, sub(cid[2])),
-    td(tag(FIELD[l.ipState])), td(tag(FIELD[l.uaState])), td(l.campaign || '-'));
+    td(time(l.at)), td(l.client || t('unknown')), td(l.event || '-'),
+    td(resultTag(l.result), sub(detail)),
+    td(tag([CID_COLORS[l.cidState] ?? 'bad', cidText]), l.cidRaw ? el('span', { className: 'sub' }, el('code', { textContent: l.cidRaw })) : null, sub(cidHint)),
+    td(fieldTag(l.ipState)), td(fieldTag(l.uaState)), td(l.campaign || '-'));
 }
 
 let logRequest = 0;
@@ -147,7 +149,7 @@ let editing = null;
 function openEdit(c) {
   editing = c;
   const f = $('#edit form');
-  $('#edit-title').textContent = c ? `${c.name}: პარამეტრები` : 'ახალი კლიენტი';
+  $('#edit-title').textContent = c ? `${c.name}: ${t('settings')}` : t('newClient');
   $('.error', f).textContent = '';
   const e = f.elements;
   e.name.value = c ? c.name : '';
@@ -191,9 +193,22 @@ $('#login').onsubmit = async (ev) => {
   } catch (err) { $('.error', f).textContent = err.message; }
 };
 
+document.querySelectorAll('.lang').forEach((b) => {
+  b.onclick = () => {
+    lang = lang === 'ka' ? 'en' : 'ka';
+    try { localStorage.setItem('lang', lang); } catch (_) { /* storage blocked */ }
+    applyLang();
+    $('#login .error').textContent = '';
+    if ($('#app').hidden) return;
+    renderClients();
+    run(() => loadLogs());
+  };
+});
+
 // Live refresh; paused while older pages are open so the list doesn't jump.
 setInterval(() => {
   if ($('#app').hidden || document.hidden) return;
   run(async () => { await loadClients(); if (!extraPages) await loadLogs(); });
 }, 10000);
+applyLang();
 start();

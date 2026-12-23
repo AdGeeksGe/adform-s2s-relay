@@ -10,6 +10,7 @@ const SESSION_MS = 7 * 24 * 3600 * 1000;
 const FILES = {
   '/admin': ['admin.html', 'text/html; charset=utf-8'],
   '/admin/app.js': ['app.js', 'text/javascript; charset=utf-8'],
+  '/admin/i18n.js': ['i18n.js', 'text/javascript; charset=utf-8'],
   '/admin/app.css': ['app.css', 'text/css; charset=utf-8'],
   '/admin/logo.svg': ['logo.svg', 'image/svg+xml'],
   '/admin/mark.svg': ['mark.svg', 'image/svg+xml'],
@@ -26,19 +27,20 @@ const HEADERS = {
 const sha = (s) => crypto.createHash('sha256').update(String(s)).digest();
 const same = (a, b) => crypto.timingSafeEqual(sha(a), sha(b));
 
+// Errors are codes; public/i18n.js holds the text in each language.
 function validateClient(b) {
   const name = String(b.name || '').trim();
   const domain = String(b.domain || '').trim().toLowerCase();
   const setupId = String(b.setupId || '').trim();
   const events = [...new Set((Array.isArray(b.events) ? b.events : []).map((e) => String(e).trim()).filter(Boolean))];
-  if (!name || name.length > 80) return { error: 'ჩაწერე კლიენტის სახელი (მაქს. 80 სიმბოლო)' };
-  if (!/^\d{1,15}$/.test(setupId)) return { error: 'Setup ID მხოლოდ ციფრებისგან უნდა შედგებოდეს' };
+  if (!name || name.length > 80) return { error: 'bad_name' };
+  if (!/^\d{1,15}$/.test(setupId)) return { error: 'bad_setup_id' };
   // Only Adform hosts, so the relay can't be pointed at anything else.
-  if (!/^([a-z0-9-]+\.)+adform\.net$/.test(domain)) return { error: 'Tracking domain უნდა მთავრდებოდეს .adform.net-ით, მაგ. asia.adform.net' };
+  if (!/^([a-z0-9-]+\.)+adform\.net$/.test(domain)) return { error: 'bad_domain' };
   if (!events.length || events.length > 20 || events.some((e) => !/^[\w .-]{1,100}$/.test(e))) {
-    return { error: 'ჩაწერე მინიმუმ ერთი event. დაშვებულია ლათინური ასოები, ციფრები, _ - . და ჰარი' };
+    return { error: 'bad_events' };
   }
-  if (!['live', 'test', 'off'].includes(b.mode)) return { error: 'აირჩიე რეჟიმი' };
+  if (!['live', 'test', 'off'].includes(b.mode)) return { error: 'bad_mode' };
   return { client: { name, domain, setupId, events, mode: b.mode } };
 }
 
@@ -84,7 +86,7 @@ function createAdmin({ password, store }) {
       return res.end(fs.readFileSync(path.join(__dirname, 'public', file)));
     }
     if (!p.startsWith('/admin/api/')) return send(404, { error: 'not found' });
-    if (!password) return send(503, { error: 'ADMIN_PASSWORD არ არის დაყენებული' });
+    if (!password) return send(503, { error: 'no_admin_password' });
 
     // JSON-only writes plus the SameSite=Strict cookie block cross-site requests.
     const write = req.method !== 'GET';
@@ -97,13 +99,13 @@ function createAdmin({ password, store }) {
       const now = Date.now();
       for (const [k, v] of failures) if (v.until < now) failures.delete(k);
       const f = failures.get(ip) || { n: 0, until: now + 15 * 60000 };
-      if (f.n >= 10) return send(429, { error: 'ბევრი მცდელობა იყო. სცადე 15 წუთში' });
+      if (f.n >= 10) return send(429, { error: 'too_many_attempts' });
       let body;
       try { body = await readJson(req); } catch (_) { return send(400, { error: 'bad json' }); }
       if (!same(body.password || '', password)) {
         f.n += 1;
         failures.set(ip, f);
-        return send(401, { error: 'პაროლი არასწორია' });
+        return send(401, { error: 'wrong_password' });
       }
       failures.delete(ip);
       const exp = now + SESSION_MS;
@@ -111,7 +113,7 @@ function createAdmin({ password, store }) {
     }
     if (!loggedIn(req)) return send(401, { error: 'login' });
     if (p === '/admin/api/logout' && req.method === 'POST') return send(200, { ok: true }, { 'Set-Cookie': cookie('', 0) });
-    if (!store.isReady()) return send(503, { error: 'ბაზა დროებით მიუწვდომელია' });
+    if (!store.isReady()) return send(503, { error: 'db_unavailable' });
 
     if (p === '/admin/api/clients' && req.method === 'GET') return send(200, { clients: await store.listClients() });
 
@@ -123,9 +125,9 @@ function createAdmin({ password, store }) {
       if (error) return send(400, { error });
       try {
         if (!idMatch) await store.createClient(client);
-        else if (!(await store.updateClient(Number(idMatch[1]), client))) return send(404, { error: 'კლიენტი ვერ მოიძებნა' });
+        else if (!(await store.updateClient(Number(idMatch[1]), client))) return send(404, { error: 'client_not_found' });
       } catch (e) {
-        if (e.code === '23505') return send(409, { error: 'ასეთი სახელით კლიენტი უკვე არსებობს' });
+        if (e.code === '23505') return send(409, { error: 'name_taken' });
         throw e;
       }
       return send(200, { ok: true });

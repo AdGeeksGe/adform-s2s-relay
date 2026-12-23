@@ -12,40 +12,40 @@
 <form id="login" class="login" hidden>
   <img src="/admin/logo.svg" alt="Ad Geeks" height="28">
   <h1>S2S Relay</h1>
-  <label>პაროლი<input name="password" type="password" autocomplete="current-password" required></label>
+  <label><span data-t="password"></span><input name="password" type="password" autocomplete="current-password" required></label>
   <p class="error" role="alert"></p>
-  <button class="primary">შესვლა</button>
+  <div class="actions"><button type="button" class="link lang"></button><button class="primary" data-t="login"></button></div>
 </form>
 
 <div id="app" hidden>
   <header>
     <img src="/admin/logo.svg" alt="Ad Geeks" height="24"><span class="product">S2S Relay</span>
-    <button id="logout" class="link">გასვლა</button>
+    <div class="right"><button type="button" class="link lang"></button><button id="logout" class="link" data-t="logout"></button></div>
   </header>
   <main>
     <p id="offline" class="notice" role="status" hidden></p>
     <section aria-labelledby="h-clients">
-      <div class="bar"><h2 id="h-clients">კლიენტები</h2><button id="add" class="primary">კლიენტის დამატება</button></div>
+      <div class="bar"><h2 id="h-clients" data-t="clients"></h2><button id="add" class="primary" data-t="add"></button></div>
       <div id="clients"></div>
     </section>
     <section aria-labelledby="h-logs">
       <div class="bar">
-        <h2 id="h-logs">ლოგები</h2>
+        <h2 id="h-logs" data-t="logs"></h2>
         <div class="filters">
-          <select id="f-client" aria-label="კლიენტი"></select>
-          <select id="f-status" aria-label="შედეგი">
-            <option value="">ყველა შედეგი</option>
-            <option value="sent">გაგზავნილი</option>
-            <option value="problem">პრობლემური</option>
+          <select id="f-client" data-t-label="client"></select>
+          <select id="f-status" data-t-label="result">
+            <option value="" data-t="allResults"></option>
+            <option value="sent" data-t="onlySent"></option>
+            <option value="problem" data-t="onlyProblem"></option>
           </select>
         </div>
       </div>
       <div class="table"><table>
-        <thead><tr><th>დრო</th><th>კლიენტი</th><th>Event</th><th>შედეგი</th><th>Cookie ID (cid)</th><th>IP</th><th>User agent</th><th>კამპანია</th></tr></thead>
+        <thead><tr><th data-t="time"></th><th data-t="client"></th><th>Event</th><th data-t="result"></th><th>Cookie ID (cid)</th><th>IP</th><th>User agent</th><th data-t="campaign"></th></tr></thead>
         <tbody id="logs"></tbody>
       </table></div>
-      <p id="empty" class="muted" hidden>აქ ჯერ არაფერია. ახალი postback მოსვლისთანავე გამოჩნდება.</p>
-      <button id="more" hidden>კიდევ ჩვენება</button>
+      <p id="empty" class="muted" data-t="emptyLogs" hidden></p>
+      <button id="more" data-t="more" hidden></button>
     </section>
   </main>
 </div>
@@ -53,21 +53,22 @@
 <dialog id="edit" aria-labelledby="edit-title">
   <form>
     <h2 id="edit-title"></h2>
-    <label>სახელი<input name="name" maxlength="80" required></label>
+    <label><span data-t="name"></span><input name="name" maxlength="80" required></label>
     <label>Tracking setup ID<input name="setupId" inputmode="numeric" required>
-      <small>Adform → Site Tracking → Tracking Templates, ნომერი ზედა მარჯვენა კუთხეში</small></label>
+      <small data-t="setupHelp"></small></label>
     <label>Tracking domain<input name="domain" placeholder="asia.adform.net" required></label>
-    <label>Event-ები, თითო ხაზზე<textarea name="events" rows="3" required></textarea>
-      <small>სახელი ზუსტად უნდა ემთხვეოდეს Adform-ის tracking point-ს</small></label>
-    <label>რეჟიმი<select name="mode">
-      <option value="live">ჩართული: იგზავნება Adform-ში</option>
-      <option value="test">ტესტი: მხოლოდ ლოგში იწერება</option>
-      <option value="off">გამორთული: მოთხოვნა უარიყოფა</option>
+    <label><span data-t="events"></span><textarea name="events" rows="3" required></textarea>
+      <small data-t="eventsHelp"></small></label>
+    <label><span data-t="mode"></span><select name="mode">
+      <option value="live" data-t="liveHelp"></option>
+      <option value="test" data-t="testHelp"></option>
+      <option value="off" data-t="offHelp"></option>
     </select></label>
     <p class="error" role="alert"></p>
-    <div class="actions"><button type="button" id="cancel">გაუქმება</button><button class="primary">შენახვა</button></div>
+    <div class="actions"><button type="button" id="cancel" data-t="cancel"></button><button class="primary" data-t="save"></button></div>
   </form>
 </dialog>
+<script src="/admin/i18n.js"></script>
 <script src="/admin/app.js"></script>
 </body>
 </html>
