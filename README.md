@@ -35,7 +35,7 @@ A value counts as missing if it is empty, is an unreplaced token (`{...}` or `<.
 
 The relay POSTs a one-element array to `https://{domain}/v2/sitetracking/{setupId}/trackingpoints/` with a 10s timeout. It returns `{ ok, adformStatus, adformBody }`. With `DRY_RUN=true`, or a client in test mode, it does not call Adform and returns the payload it would have sent.
 
-Each request writes one log line and one database row. The key is never logged.
+Each request writes one log line and one database row. Link previews from chat apps (Slack, WhatsApp, Telegram and similar) are ignored: not sent to Adform and not shown in the dashboard. The key is never logged.
 
 ## Environment variables
 

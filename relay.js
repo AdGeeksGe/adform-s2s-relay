@@ -18,6 +18,11 @@ const clean = (v) => (stateOf(v) === 'ok' ? String(v).trim() : undefined);
 // Postgres text cannot hold NUL bytes.
 const clip = (v, n) => (v == null ? null : String(v).replace(/\0/g, '').slice(0, n));
 
+// Chat apps open pasted links to draw a preview. Matched on the caller's own User-Agent header, not the ua parameter.
+const PREVIEW_BOTS =
+  /Slackbot|Slack-ImgProxy|WhatsApp\/|TelegramBot|facebookexternalhit|facebookcatalog|meta-externalagent|Twitterbot|LinkedInBot|Discordbot|SkypeUriPreview|Viber/i;
+const isPreviewBot = (userAgent) => PREVIEW_BOTS.test(userAgent || '');
+
 function buildPayload(event, q) {
   const [cid, clid, ip, ua, payout, txid] = ['cid', 'clid', 'ip', 'ua', 'payout', 'txid'].map((k) => clean(q.get(k)));
 
@@ -92,4 +97,4 @@ async function relayPostback(q, store, { dryRun = false, fetchImpl = fetch } = {
   }
 }
 
-module.exports = { relayPostback, stateOf, buildPayload };
+module.exports = { relayPostback, isPreviewBot, stateOf, buildPayload };

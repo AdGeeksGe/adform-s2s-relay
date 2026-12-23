@@ -3,7 +3,7 @@
 const http = require('http');
 const { createStore } = require('./store');
 const { createAdmin } = require('./admin');
-const { relayPostback } = require('./relay');
+const { relayPostback, isPreviewBot } = require('./relay');
 
 const env = process.env;
 const PORT = Number(env.PORT) || 3000;
@@ -45,7 +45,11 @@ function mayStore(log) {
   return ++unknownCount <= 30;
 }
 
-async function handlePostback(res, url) {
+async function handlePostback(req, res, url) {
+  if (isPreviewBot(req.headers['user-agent'])) {
+    console.log(`${now()} ignored link preview bot`);
+    return sendJson(res, 200, { ok: false, ignored: 'link preview bot' });
+  }
   const { status, body, log } = await relayPostback(url.searchParams, store, { dryRun: DRY_RUN });
   sendJson(res, status, body);
   const safe = (v) => JSON.stringify(v || '-');
@@ -71,7 +75,7 @@ const server = http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/plain' });
     return res.end('ok');
   }
-  if (req.method === 'GET' && url.pathname === '/postback') return guard(handlePostback(res, url));
+  if (req.method === 'GET' && url.pathname === '/postback') return guard(handlePostback(req, res, url));
   if (url.pathname === '/admin' || url.pathname.startsWith('/admin/')) return guard(admin(req, res, url));
   sendJson(res, 404, { ok: false, error: 'not found' });
 });

@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-const { relayPostback } = require('../relay');
+const { relayPostback, isPreviewBot } = require('../relay');
 const { validateClient } = require('../admin');
 
 const client = { id: 1, name: 'A', key: 'k', domain: 'asia.adform.net', setupId: '123', events: ['Reg_S2S'], mode: 'live' };
@@ -49,4 +49,9 @@ test('client validation only accepts Adform hosts', () => {
   for (const bad of [{ domain: 'evil.com' }, { domain: 'evil.com/.adform.net' }, { domain: 'eviladform.net' }, { setupId: 'x' }, { events: [] }, { mode: 'x' }]) {
     assert.ok(validateClient({ ...ok, ...bad }).error, JSON.stringify(bad));
   }
+});
+
+test('recognises chat link previews but not trackers or browsers', () => {
+  for (const ua of ['Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)', 'WhatsApp/2.23.20.0', 'TelegramBot (like TwitterBot)', 'facebookexternalhit/1.1']) assert.ok(isPreviewBot(ua), ua);
+  for (const ua of [undefined, '', 'Voluum', 'Java/17', 'Apache-HttpClient/4.5', 'okhttp/4.9', 'Go-http-client/1.1', 'Mozilla/5.0 Chrome/131.0.0.0 Safari/537.36']) assert.ok(!isPreviewBot(ua), String(ua));
 });
