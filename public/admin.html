@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ka">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ad Geeks S2S Relay</title>
+<link rel="icon" href="/admin/mark.svg">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="/admin/app.css">
+</head>
+<body>
+<form id="login" class="login" hidden>
+  <img src="/admin/logo.svg" alt="Ad Geeks" height="28">
+  <h1>S2S Relay</h1>
+  <label>პაროლი<input name="password" type="password" autocomplete="current-password" required></label>
+  <p class="error" role="alert"></p>
+  <button class="primary">შესვლა</button>
+</form>
+
+<div id="app" hidden>
+  <header>
+    <img src="/admin/logo.svg" alt="Ad Geeks" height="24"><span class="product">S2S Relay</span>
+    <button id="logout" class="link">გასვლა</button>
+  </header>
+  <main>
+    <p id="offline" class="notice" role="status" hidden></p>
+    <section aria-labelledby="h-clients">
+      <div class="bar"><h2 id="h-clients">კლიენტები</h2><button id="add" class="primary">კლიენტის დამატება</button></div>
+      <div id="clients"></div>
+    </section>
+    <section aria-labelledby="h-logs">
+      <div class="bar">
+        <h2 id="h-logs">ლოგები</h2>
+        <div class="filters">
+          <select id="f-client" aria-label="კლიენტი"></select>
+          <select id="f-status" aria-label="შედეგი">
+            <option value="">ყველა შედეგი</option>
+            <option value="sent">გაგზავნილი</option>
+            <option value="problem">პრობლემური</option>
+          </select>
+        </div>
+      </div>
+      <div class="table"><table>
+        <thead><tr><th>დრო</th><th>კლიენტი</th><th>Event</th><th>შედეგი</th><th>Cookie ID (cid)</th><th>IP</th><th>User agent</th><th>კამპანია</th></tr></thead>
+        <tbody id="logs"></tbody>
+      </table></div>
+      <p id="empty" class="muted" hidden>აქ ჯერ არაფერია. ახალი postback მოსვლისთანავე გამოჩნდება.</p>
+      <button id="more" hidden>კიდევ ჩვენება</button>
+    </section>
+  </main>
+</div>
+
+<dialog id="edit" aria-labelledby="edit-title">
+  <form>
+    <h2 id="edit-title"></h2>
+    <label>სახელი<input name="name" maxlength="80" required></label>
+    <label>Tracking setup ID<input name="setupId" inputmode="numeric" required>
+      <small>Adform → Site Tracking → Tracking Templates, ნომერი ზედა მარჯვენა კუთხეში</small></label>
+    <label>Tracking domain<input name="domain" placeholder="asia.adform.net" required></label>
+    <label>Event-ები, თითო ხაზზე<textarea name="events" rows="3" required></textarea>
+      <small>სახელი ზუსტად უნდა ემთხვეოდეს Adform-ის tracking point-ს</small></label>
+    <label>რეჟიმი<select name="mode">
+      <option value="live">ჩართული: იგზავნება Adform-ში</option>
+      <option value="test">ტესტი: მხოლოდ ლოგში იწერება</option>
+      <option value="off">გამორთული: მოთხოვნა უარიყოფა</option>
+    </select></label>
+    <p class="error" role="alert"></p>
+    <div class="actions"><button type="button" id="cancel">გაუქმება</button><button class="primary">შენახვა</button></div>
+  </form>
+</dialog>
+<script src="/admin/app.js"></script>
+</body>
+</html>

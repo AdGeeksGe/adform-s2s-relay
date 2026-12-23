@@ -4,8 +4,15 @@ Small relay that turns **Voluum GET postbacks** into **Adform Server-Side Tracki
 
 Voluum can only fire a GET URL with tokens; Adform S2S only accepts a POST with a JSON body. The relay sits in between.
 
-- Node.js 20, no dependencies (built-in `http` + `fetch`)
-- Hosted on Railway (project `adform-s2s-relay`, service `relay`), public URL `https://s2s.adgeeks.agency`
+- Node.js 20, `pg` is the only dependency
+- Hosted on Railway (project `adform-s2s-relay`, service `relay` + Postgres), public URL `https://s2s.adgeeks.agency`
+- Every push to `main` deploys to production
+
+## Dashboard
+
+`https://s2s.adgeeks.agency/admin` (password: `ADMIN_PASSWORD` in Railway). Add and edit clients, copy their postback URLs, and see every postback with the reason it was or wasn't sent. Changes apply immediately, no deploy needed.
+
+Each client has its own key, Adform tracking domain (`*.adform.net` only), setup ID, events and mode: live, test (logged, not sent) or off (rejected). Logs are kept for 90 days. They hold the received `cid`, but only whether an IP and user agent arrived, and never the key.
 
 ## Routes
 
@@ -15,8 +22,8 @@ Voluum can only fire a GET URL with tokens; Adform S2S only accepts a POST with 
 
 | Param | Required | Maps to |
 |---|---|---|
-| `key` | yes | must equal `RELAY_KEY`, otherwise `403` |
-| `event` | yes | Adform tracking point name; must be in `ALLOWED_EVENTS`, otherwise `400` |
+| `key` | yes | identifies the client, otherwise `403` |
+| `event` | yes | Adform tracking point name; must be one of the client's events, otherwise `400` |
 | `cid` | one of cid/clid | `identity.cookieId` (Adform cookie ID, 18–20 digits) |
 | `clid` | one of cid/clid | `identity.clickId` |
 | `ip` | no | `userContext.userIp` |
@@ -24,22 +31,21 @@ Voluum can only fire a GET URL with tokens; Adform S2S only accepts a POST with 
 | `payout` | no | `variables.sales` (number) |
 | `txid` | no | `variables.orderid` |
 
-A value counts as missing if it is empty, is an unreplaced token (`{...}`), or contains `__ADFUID__`. Missing optional fields are left out of the payload.
+A value counts as missing if it is empty, is an unreplaced token (`{...}` or `<...>`), or contains `__ADFUID__`. Missing optional fields are left out of the payload.
 
-The relay POSTs a one-element array to `https://{TRACKING_DOMAIN}/v2/sitetracking/{TRACKING_SETUP_ID}/trackingpoints/` with a 10s timeout. It returns `{ ok, adformStatus, adformBody }`. With `DRY_RUN=true` it does not call Adform and returns the payload it would have sent.
+The relay POSTs a one-element array to `https://{domain}/v2/sitetracking/{setupId}/trackingpoints/` with a 10s timeout. It returns `{ ok, adformStatus, adformBody }`. With `DRY_RUN=true`, or a client in test mode, it does not call Adform and returns the payload it would have sent.
 
-Each request writes one log line (timestamp, event, cid y/n, clid y/n, Adform status). The key is never logged.
+Each request writes one log line and one database row. The key is never logged.
 
 ## Environment variables
 
 | Name | Value |
 |---|---|
-| `TRACKING_DOMAIN` | `asia.adform.net` |
-| `TRACKING_SETUP_ID` | `3868616` |
-| `RELAY_KEY` | secret, set in Railway only |
-| `ALLOWED_EVENTS` | `Registration_S2S,FTD_S2S` |
-| `DRY_RUN` | `true` / `false` |
+| `DATABASE_URL` | Postgres connection string |
+| `ADMIN_PASSWORD` | dashboard password, set in Railway only |
+| `DRY_RUN` | `true` stops all sending to Adform, for every client |
 | `PORT` | set by Railway |
+| `RELAY_KEY`, `TRACKING_DOMAIN`, `TRACKING_SETUP_ID`, `ALLOWED_EVENTS` | the first client (Kixo9). Used to fill an empty database, and as a fallback if the service starts while the database is down. After that, edit clients in the dashboard |
 
 ## Notes
 
@@ -49,17 +55,17 @@ Each request writes one log line (timestamp, event, cid y/n, clid y/n, Adform st
 ## Run locally
 
 ```bash
-PORT=3000 RELAY_KEY=test ALLOWED_EVENTS=Registration_S2S,FTD_S2S DRY_RUN=true npm start
+PORT=3000 ADMIN_PASSWORD=pw DATABASE_URL=postgres://localhost/relay RELAY_KEY=test ALLOWED_EVENTS=Registration_S2S,FTD_S2S DRY_RUN=true npm start
 ```
 
 ```bash
 curl "http://localhost:3000/postback?key=test&event=Registration_S2S&cid=1234567890123456789"
 ```
 
-## Deploy / logs
+## Tests / logs
 
 ```bash
-railway up --service relay
+npm test
 ```
 
 ```bash
