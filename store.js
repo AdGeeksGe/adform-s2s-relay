@@ -75,6 +75,7 @@ function createStore({ databaseUrl, envClient }) {
     init,
     prune,
     isReady: () => ready,
+    findClient: (fn) => clients.find(fn),
     findByKey(key) {
       if (!key) return undefined;
       const given = crypto.createHash('sha256').update(key).digest();
@@ -118,7 +119,7 @@ function createStore({ databaseUrl, envClient }) {
       await reload();
       return r.rowCount > 0;
     },
-    async listLogs({ client, status, before }) {
+    async listLogs({ client, status, before, limit = 50 }) {
       const where = [];
       const args = [];
       const add = (sql, v) => { args.push(v); where.push(sql.replace('?', `$${args.length}`)); };
@@ -132,10 +133,10 @@ function createStore({ databaseUrl, envClient }) {
                 l.clid_state AS "clidState", l.ip_state AS "ipState", l.ua_state AS "uaState", l.campaign,
                 l.adform_status AS "adformStatus", l.adform_body AS "adformBody"
          FROM logs l LEFT JOIN clients c ON c.id = l.client_id
-         ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY l.id DESC LIMIT 51`,
+         ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY l.id DESC LIMIT ${limit + 1}`,
         args
       );
-      return { logs: rows.slice(0, 50), more: rows.length > 50 };
+      return { logs: rows.slice(0, limit), more: rows.length > limit };
     },
     close: () => (pool ? pool.end() : undefined),
   };

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ad Geeks Postback Tester</title>
+<link rel="icon" href="/admin/mark.svg">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="/admin/app.css">
+<link rel="stylesheet" href="/test/tester.css">
+</head>
+<body>
+<header>
+  <img src="/admin/logo.svg" alt="Ad Geeks" height="24">
+  <div class="right"><button type="button" class="link lang"></button></div>
+</header>
+<main>
+  <h1><span data-t="tester.title"></span><span id="client"></span></h1>
+  <p id="notice" class="notice" role="status" hidden></p>
+  <div id="content" hidden>
+    <section>
+      <h2 data-t="tester.s1"></h2>
+      <p class="muted" data-t="tester.s1text"></p>
+      <div id="urls"></div>
+    </section>
+    <section>
+      <h2 data-t="tester.s2"></h2>
+      <p class="muted" data-t="tester.s2text"></p>
+      <form id="check">
+        <label><span data-t="tester.urlLabel"></span><textarea name="url" rows="3" spellcheck="false" autocomplete="off" required></textarea></label>
+        <button class="primary" data-t="tester.check"></button>
+      </form>
+      <div id="check-result" aria-live="polite"></div>
+    </section>
+    <section>
+      <h2 data-t="tester.s3"></h2>
+      <p class="muted" data-t="tester.s3text"></p>
+      <div id="live" aria-live="polite"></div>
+      <h3 class="history-title" data-t="tester.history"></h3>
+      <ul id="history"></ul>
+    </section>
+  </div>
+</main>
+<script src="/admin/i18n.js"></script>
+<script src="/test/tester.js"></script>
+</body>
+</html>

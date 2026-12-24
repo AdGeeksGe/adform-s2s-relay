@@ -3,6 +3,7 @@
 const http = require('http');
 const { createStore } = require('./store');
 const { createAdmin } = require('./admin');
+const { createTester } = require('./tester');
 const { relayPostback, isPreviewBot } = require('./relay');
 
 const env = process.env;
@@ -23,6 +24,7 @@ const envClient = env.RELAY_KEY
 
 const store = createStore({ databaseUrl: env.DATABASE_URL, envClient });
 const admin = createAdmin({ password: env.ADMIN_PASSWORD, store });
+const tester = createTester({ store });
 const now = () => new Date().toISOString();
 
 function sendJson(res, status, obj) {
@@ -77,6 +79,7 @@ const server = http.createServer((req, res) => {
   }
   if (req.method === 'GET' && url.pathname === '/postback') return guard(handlePostback(req, res, url));
   if (url.pathname === '/admin' || url.pathname.startsWith('/admin/')) return guard(admin(req, res, url));
+  if (url.pathname.startsWith('/test/')) return guard(tester(req, res, url));
   sendJson(res, 404, { ok: false, error: 'not found' });
 });
 

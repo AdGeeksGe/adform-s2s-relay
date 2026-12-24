@@ -3,27 +3,11 @@
 // Dashboard: password login, clients and logs API, static files.
 
 const crypto = require('crypto');
-const fs = require('fs');
-const path = require('path');
+const { postbackPaths } = require('./relay');
+const { testerToken } = require('./tester');
+const { sendFile, readJson, HEADERS } = require('./http-util');
 
 const SESSION_MS = 7 * 24 * 3600 * 1000;
-const FILES = {
-  '/admin': ['admin.html', 'text/html; charset=utf-8'],
-  '/admin/app.js': ['app.js', 'text/javascript; charset=utf-8'],
-  '/admin/i18n.js': ['i18n.js', 'text/javascript; charset=utf-8'],
-  '/admin/app.css': ['app.css', 'text/css; charset=utf-8'],
-  '/admin/logo.svg': ['logo.svg', 'image/svg+xml'],
-  '/admin/mark.svg': ['mark.svg', 'image/svg+xml'],
-};
-const HEADERS = {
-  'Content-Security-Policy':
-    "default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
-  'X-Content-Type-Options': 'nosniff',
-  'Referrer-Policy': 'no-referrer',
-  'X-Robots-Tag': 'noindex',
-  'Cache-Control': 'no-store',
-};
-
 const sha = (s) => crypto.createHash('sha256').update(String(s)).digest();
 const same = (a, b) => crypto.timingSafeEqual(sha(a), sha(b));
 
@@ -44,25 +28,6 @@ function validateClient(b) {
   return { client: { name, domain, setupId, events, mode: b.mode } };
 }
 
-function readJson(req) {
-  return new Promise((resolve, reject) => {
-    let s = '';
-    req.setEncoding('utf8');
-    req.on('data', (d) => {
-      s += d;
-      if (s.length > 20000) { reject(new Error('too large')); req.destroy(); }
-    });
-    req.on('end', () => {
-      try {
-        const v = JSON.parse(s);
-        if (!v || typeof v !== 'object') throw new Error('not an object');
-        resolve(v);
-      } catch (e) { reject(e); }
-    });
-    req.on('error', reject);
-  });
-}
-
 function createAdmin({ password, store }) {
   const secret = sha(`session:${password}`);
   const sign = (exp) => crypto.createHmac('sha256', secret).update(String(exp)).digest('base64url');
@@ -80,11 +45,7 @@ function createAdmin({ password, store }) {
     };
     const p = url.pathname.replace(/\/$/, '');
 
-    if (req.method === 'GET' && FILES[p]) {
-      const [file, type] = FILES[p];
-      res.writeHead(200, { ...HEADERS, 'Content-Type': type });
-      return res.end(fs.readFileSync(path.join(__dirname, 'public', file)));
-    }
+    if (req.method === 'GET' && sendFile(res, p)) return undefined;
     if (!p.startsWith('/admin/api/')) return send(404, { error: 'not found' });
     if (!password) return send(503, { error: 'no_admin_password' });
 
@@ -115,7 +76,10 @@ function createAdmin({ password, store }) {
     if (p === '/admin/api/logout' && req.method === 'POST') return send(200, { ok: true }, { 'Set-Cookie': cookie('', 0) });
     if (!store.isReady()) return send(503, { error: 'db_unavailable' });
 
-    if (p === '/admin/api/clients' && req.method === 'GET') return send(200, { clients: await store.listClients() });
+    if (p === '/admin/api/clients' && req.method === 'GET') {
+      const clients = await store.listClients();
+      return send(200, { clients: clients.map((c) => ({ ...c, urls: postbackPaths(c), testPath: `/test/${testerToken(c)}` })) });
+    }
 
     const idMatch = /^\/admin\/api\/clients\/(\d{1,9})$/.exec(p);
     if ((p === '/admin/api/clients' && req.method === 'POST') || (idMatch && req.method === 'PUT')) {

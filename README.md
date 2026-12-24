@@ -14,6 +14,10 @@ Voluum can only fire a GET URL with tokens; Adform S2S only accepts a POST with 
 
 Each client has its own key, Adform tracking domain (`*.adform.net` only), setup ID, events and mode: live, test (logged, not sent) or off (rejected). Logs are kept for 90 days. They hold the received `cid`, but only whether an IP and user agent arrived, and never the key.
 
+## Test page for advertisers
+
+Each client card in the dashboard has a test page link (`/test/<token>`) to send to the advertiser. No password: whoever has the link sees that client's postback URLs and recent postbacks. The page checks a pasted URL without sending anything to Adform, then shows real postbacks step by step as they arrive.
+
 ## Routes
 
 `GET /health` returns `200 ok`.

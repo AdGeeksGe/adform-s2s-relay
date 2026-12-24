@@ -43,6 +43,13 @@ function buildPayload(event, q) {
   return [item];
 }
 
+// Ready-to-paste postback URLs (without the origin), using Voluum tokens.
+const postbackPaths = (c) =>
+  c.events.map((event) => ({
+    event,
+    path: `/postback?key=${c.key}&event=${encodeURIComponent(event)}&cid={externalid}&ip={ip}&ua={useragent}&campaign={campaign.id}`,
+  }));
+
 // Returns { status, body, log }. Never puts the key in the log.
 async function relayPostback(q, store, { dryRun = false, fetchImpl = fetch } = {}) {
   const event = clean(q.get('event'));
@@ -97,4 +104,4 @@ async function relayPostback(q, store, { dryRun = false, fetchImpl = fetch } = {
   }
 }
 
-module.exports = { relayPostback, isPreviewBot, stateOf, buildPayload };
+module.exports = { relayPostback, postbackPaths, isPreviewBot, stateOf, buildPayload };

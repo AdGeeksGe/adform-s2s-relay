@@ -58,23 +58,29 @@ function showLogin() {
   $('#login input').focus();
 }
 
-const postbackUrl = (c, event) =>
-  `${location.origin}/postback?key=${c.key}&event=${encodeURIComponent(event)}&cid={externalid}&ip={ip}&ua={useragent}&campaign={campaign.id}`;
+function copyButton(text, label, ariaLabel) {
+  const b = el('button', { textContent: label });
+  b.setAttribute('aria-label', ariaLabel);
+  b.onclick = async () => {
+    try { await navigator.clipboard.writeText(text); b.textContent = t('copied'); } catch (_) { b.textContent = t('copyFailed'); }
+    setTimeout(() => { b.textContent = label; }, 1500);
+  };
+  return b;
+}
 
 function clientCard(c) {
   const fact = (k, v) => el('div', {}, el('dt', { textContent: k }), el('dd', {}, v));
   const edit = el('button', { textContent: t('edit'), onclick: () => openEdit(c) });
   edit.setAttribute('aria-label', `${c.name}: ${t('edit')}`);
-  const urls = c.events.map((ev) => {
-    const text = postbackUrl(c, ev);
-    const copy = el('button', { textContent: t('copy') });
-    copy.setAttribute('aria-label', `${ev}: ${t('copyUrl')}`);
-    copy.onclick = async () => {
-      try { await navigator.clipboard.writeText(text); copy.textContent = t('copied'); } catch (_) { copy.textContent = t('copyFailed'); }
-      setTimeout(() => { copy.textContent = t('copy'); }, 1500);
-    };
-    return el('div', { className: 'url' }, el('b', { textContent: ev }), el('code', { textContent: text, title: text }), copy);
+  const urls = c.urls.map(({ event, path }) => {
+    const text = location.origin + path;
+    return el('div', { className: 'url' }, el('b', { textContent: event }), el('code', { textContent: text, title: text }),
+      copyButton(text, t('copy'), `${event}: ${t('copyUrl')}`));
   });
+  const testUrl = location.origin + c.testPath;
+  const tester = el('div', { className: 'url tester' }, el('b', { textContent: t('testPage') }),
+    el('a', { href: c.testPath, target: '_blank', rel: 'noopener', textContent: testUrl }),
+    copyButton(testUrl, t('copy'), `${c.name}: ${t('copyTestPage')}`));
   return el('article', { className: 'client' },
     el('div', { className: 'client-top' }, el('h3', { textContent: c.name }), tag([MODE_COLORS[c.mode], t('modes')[c.mode]]), edit),
     el('dl', {},
@@ -82,7 +88,7 @@ function clientCard(c) {
       fact(t('last7'), t('counts')(c.total, c.sent)),
       fact(t('lastPostback'), c.lastAt ? time(c.lastAt) : t('never')),
       c.lastResult ? fact(t('lastResult'), resultTag(c.lastResult)) : null),
-    ...urls);
+    ...urls, tester);
 }
 
 async function loadClients() {
